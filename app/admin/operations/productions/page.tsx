@@ -14,10 +14,12 @@ import StatDuration from '@/components/Admin/StatDuration'
 import ProductionForm from '@/components/Admin/PopUps/ProductionForm'
 import PerformanceSummary from '@/components/Admin/PopUps/PerformanceSummary'
 import PenStore from '@/src/zustand/Pen'
+import apiRequest from '@/lib/axios'
 
 const DailyProductions: React.FC = () => {
   const [page_size] = useState(20)
   const [showSummary, setShowSummary] = useState(false)
+  const [sendingReport, setSendingReport] = useState(false)
   const { setMessage } = MessageStore()
   const {
     operations,
@@ -29,8 +31,7 @@ const DailyProductions: React.FC = () => {
     getOperations,
     toggleActive,
     setCurrentFilter,
-    summary,
-    page_size: storePageSize
+    summary
   } = OperationStore()
   const { pens, getPens } = PenStore()
   const { page } = useParams()
@@ -59,10 +60,10 @@ const DailyProductions: React.FC = () => {
 
   useEffect(() => {
     let typeParam = ''
-    if (activeCategory === 'Egg') {
-      typeParam = `&productName[regex]=Egg&productName[options]=i`
-    } else if (activeCategory === 'Empty Bag') {
-      typeParam = `&productName[regex]=Empty Bag&productName[options]=i`
+    if (activeCategory === 'Fresh Eggs') {
+      typeParam = `&productName[regex]=Fresh Eggs&productName[options]=i`
+    } else if (activeCategory === 'Empty Sack') {
+      typeParam = `&productName[regex]=Empty (Sack|Bag)&productName[options]=i`
     } else if (activeCategory === 'Small Bag Manure') {
       typeParam = `&productName[regex]=Manure&productName[options]=i&unitName[regex]=Small Bag&unitName[options]=i`
     } else if (activeCategory === 'Big Bag Manure') {
@@ -92,6 +93,28 @@ const DailyProductions: React.FC = () => {
     setShowOperationForm(true)
   }
 
+  const handleSendOperationsReport = async () => {
+    try {
+      setSendingReport(true)
+      const dateParams = fromDate && toDate ? {
+        dateFrom: fromDate.toISOString(),
+        dateTo: toDate.toISOString()
+      } : {}
+      const response = await apiRequest('/operations/send-report', {
+        method: 'POST',
+        body: dateParams,
+        setMessage,
+      })
+      if (response?.data && (response.data as any).message) {
+        setMessage((response.data as any).message, true)
+      }
+    } catch (error: any) {
+      setMessage(error?.response?.data?.message || 'Failed to email operations report', false)
+    } finally {
+      setSendingReport(false)
+    }
+  }
+
   return (
     <>
       <StatDuration
@@ -105,7 +128,7 @@ const DailyProductions: React.FC = () => {
       <div className="flex flex-wrap items-center justify-center gap-3 mb-4 card_body sharp">
         {/* Category Filter */}
         <div className="flex flex-1 gap-2 min-w-[300px]">
-          {['All', 'Egg', 'Empty Bag', 'Small Bag Manure', 'Big Bag Manure'].map(cat => (
+          {['All', 'Fresh Eggs', 'Empty Sack', 'Small Bag Manure', 'Big Bag Manure'].map(cat => (
             <button
               key={cat}
               type="button"
@@ -142,7 +165,7 @@ const DailyProductions: React.FC = () => {
             </div>
             <div className="text-right">
               <span className="text-2xl font-black text-[var(--customColor)]">
-                {activeCategory === 'Egg' ? (
+                {activeCategory === 'Fresh Eggs' ? (
                   <>
                     {Math.floor(summary.totalQuantity / (operations[0]?.unitPerPurchase || 30))}{' '}
                     <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Crates'}</span>
@@ -206,6 +229,23 @@ const DailyProductions: React.FC = () => {
           title="Export CSV"
         >
           <i className="bi bi-file-earmark-excel text-xl"></i>
+        </button>
+
+        <button
+          onClick={handleSendOperationsReport}
+          disabled={sendingReport}
+          className="tableActions !w-auto !px-3 !h-[45px] flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border-none rounded-full shadow-md text-xs font-bold cursor-pointer transition-all active:scale-95"
+          title="Convert all 4 Operations tables (Productions, Consumptions, Mortality, Services) to Excel and email to configured recipients"
+        >
+          {sendingReport ? (
+            <i className="bi bi-opencollective loading"></i>
+          ) : (
+            <>
+              <i className="bi bi-file-earmark-excel text-lg"></i>
+              <i className="bi bi-send text-sm"></i>
+              <span className="hidden sm:inline">Email Excel Report</span>
+            </>
+          )}
         </button>
 
         <button

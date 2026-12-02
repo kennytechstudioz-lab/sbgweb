@@ -11,7 +11,7 @@ const apiClient = axios.create({
     process.env.NODE_ENV === 'production'
       ? process.env.NEXT_PUBLIC_PROD_API_URL
       : process.env.NEXT_PUBLIC_DEV_API_URL,
-  timeout: 10000, // 10 seconds as requested for "bad network"
+  timeout: 30000, // 30 seconds to prevent false timeouts on slow networks
 })
 
 apiClient.interceptors.request.use((config) => {

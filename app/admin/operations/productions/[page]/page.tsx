@@ -58,10 +58,10 @@ const DailyProductions: React.FC = () => {
 
   useEffect(() => {
     let typeParam = ''
-    if (activeCategory === 'Egg') {
-      typeParam = `&productName[regex]=Egg&productName[options]=i`
-    } else if (activeCategory === 'Empty Bag') {
-      typeParam = `&productName[regex]=Empty Bag&productName[options]=i`
+    if (activeCategory === 'Fresh Eggs') {
+      typeParam = `&productName[regex]=Fresh Eggs&productName[options]=i`
+    } else if (activeCategory === 'Empty Sack') {
+      typeParam = `&productName[regex]=Empty (Sack|Bag)&productName[options]=i`
     } else if (activeCategory === 'Small Bag Manure') {
       typeParam = `&productName[regex]=Manure&productName[options]=i&unitName[regex]=Small Bag&unitName[options]=i`
     } else if (activeCategory === 'Big Bag Manure') {
@@ -104,7 +104,7 @@ const DailyProductions: React.FC = () => {
       <div className="flex flex-wrap items-center justify-center gap-3 mb-4 card_body sharp">
         {/* Category Filter */}
         <div className="flex flex-1 gap-2 min-w-[300px]">
-          {['All', 'Egg', 'Empty Bag', 'Small Bag Manure', 'Big Bag Manure'].map(cat => (
+          {['All', 'Fresh Eggs', 'Empty Sack', 'Small Bag Manure', 'Big Bag Manure'].map(cat => (
             <button
               key={cat}
               type="button"
@@ -141,16 +141,22 @@ const DailyProductions: React.FC = () => {
             </div>
             <div className="text-right">
               <span className="text-2xl font-black text-[var(--customColor)]">
-                {activeCategory === 'Egg' ? (
-                  <>
-                    {Math.floor(summary.totalQuantity / (operations[0]?.unitPerPurchase || 30))}{' '}
-                    <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Crates'}</span>
-                    {' '}{summary.totalQuantity % (operations[0]?.unitPerPurchase || 30)}{' '}
-                    <span className="text-xs font-bold opacity-60 uppercase">Pieces</span>
-                  </>
+                {activeCategory === 'Fresh Eggs' ? (
+                  (() => {
+                    const summaryUPP = operations[0]?.unitPerPurchase || 30
+                    const safeTotalQty = Math.round(Number(summary.totalQuantity) || 0)
+                    return (
+                      <>
+                        {Math.floor(safeTotalQty / summaryUPP)}{' '}
+                        <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Crates'}</span>
+                        {' '}{safeTotalQty % summaryUPP}{' '}
+                        <span className="text-xs font-bold opacity-60 uppercase">Pieces</span>
+                      </>
+                    )
+                  })()
                 ) : (
                   <>
-                    {summary.totalQuantity}{' '}
+                    {Math.round(Number(summary.totalQuantity) || 0)}{' '}
                     <span className="text-xs font-bold opacity-60 uppercase">{operations[0]?.unitName || 'Units'}</span>
                   </>
                 )}
@@ -232,7 +238,9 @@ const DailyProductions: React.FC = () => {
             </thead>
             <tbody>
               {operations.map((item: any, index: number) => {
-                const totalUnits = (item.productionData?.reduce((acc: number, curr: any) => acc + (curr.units || 0), 0) || 0) + (Number(item.quantity) || 0)
+                const isEgg = item.productName?.toLowerCase().includes('egg') || item.unitName?.toLowerCase().includes('crate')
+                const uPP = item.unitPerPurchase || (isEgg ? 30 : 1)
+                const totalUnits = Math.round((item.productionData?.reduce((acc: number, curr: any) => acc + (Number(curr.units) || 0), 0) || 0) + (Number(item.quantity) || 0))
                 const isManure = !item.productionData || item.productionData.length === 0
                 return (
                   <tr
@@ -263,15 +271,15 @@ const DailyProductions: React.FC = () => {
                         <div className="max-w-[280px]">
                           <table className="min-w-full border-collapse">
                             <tbody>
-                              {item.productionData?.filter((prod: any) => prod.units > 0).map((prod: any, pIdx: number) => {
-                                const uPP = item.unitPerPurchase || 1
+                              {item.productionData?.filter((prod: any) => Number(prod.units) > 0).map((prod: any, pIdx: number) => {
+                                const safeUnits = Math.round(Number(prod.units) || 0)
                                 return (
                                   <tr key={pIdx} className="border-b border-dashed border-[var(--border)] last:border-0 hover:bg-[var(--secondary)] transition-colors">
                                     <td className="py-2 pr-3 break-words text-nowrap text-sm">{prod.name}</td>
                                     <td className="py-2 text-right text-[var(--customColor)] whitespace-nowrap">
-                                      {Math.floor(prod.units / uPP)}{' '}
+                                      {Math.floor(safeUnits / uPP)}{' '}
                                       {item.unitName}{' '}
-                                      {prod.units % uPP}{' Pieces'}
+                                      {safeUnits % uPP}{' Pieces'}
                                     </td>
                                   </tr>
                                 )
@@ -288,9 +296,9 @@ const DailyProductions: React.FC = () => {
                     <td className="text-[var(--success)] text-lg whitespace-nowrap">
                       {!isManure ? (
                         <>
-                          {Math.floor(totalUnits / (item.unitPerPurchase || 1))}{' '}
+                          {Math.floor(totalUnits / uPP)}{' '}
                           <span className="opacity-70 text-base">{item.unitName}{' '}</span>
-                          {totalUnits % (item.unitPerPurchase || 1)}{' '}
+                          {totalUnits % uPP}{' '}
                           <span className="opacity-70 text-base">Pieces</span>
                         </>
                       ) : (
